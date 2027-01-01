@@ -49,6 +49,20 @@ jobs:
           if [ -z "$TAG" ]; then TAG=0; fi
           echo "NEXT_VER_CODE=$((TAG + 1))" >> $GITHUB_OUTPUT
 
+      - name: Patchs de sous-titres
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export GH_TOKEN=$GITHUB_TOKEN
+          tag=$(gh api repos/MorpheApp/morphe-patches/releases/latest --jq .tag_name)
+          git clone -q --depth 1 -b "$tag" https://github.com/MorpheApp/morphe-patches /tmp/mp
+          git -C /tmp/mp apply "$PWD/patches/langue-de-la-video.patch"
+          (cd /tmp/mp && ./gradlew :patches:buildAndroid --no-daemon)
+          mkdir -p temp/morpheapp-rv
+          cp /tmp/mp/patches/build/libs/patches-*.mpp "temp/morpheapp-rv/patches-${tag#v}.mpp"
+          echo "Patches: MorpheApp/morphe-patches/patches-${tag#v}.mpp  " >> temp/morpheapp-rv/changelog.md
+        shell: bash
+
       - name: Build modules/APKs
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN_ALT || secrets.GITHUB_TOKEN }}

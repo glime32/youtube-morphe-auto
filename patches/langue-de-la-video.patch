@@ -1,0 +1,36 @@
+diff --git a/extensions/youtube/src/main/java/app/morphe/extension/youtube/patches/captions/PreferredCaptionLanguagePatch.java b/extensions/youtube/src/main/java/app/morphe/extension/youtube/patches/captions/PreferredCaptionLanguagePatch.java
+index 82b86d5..3653ccd 100644
+--- a/extensions/youtube/src/main/java/app/morphe/extension/youtube/patches/captions/PreferredCaptionLanguagePatch.java
++++ b/extensions/youtube/src/main/java/app/morphe/extension/youtube/patches/captions/PreferredCaptionLanguagePatch.java
+@@ -298,12 +298,21 @@ public class PreferredCaptionLanguagePatch {
+             String prefLang = order.isEmpty() ? "off" : order.get(0);
+             if (CaptionLanguage.isVideoLanguage(prefLang)) {
+                 String videoId = CaptionOriginalLanguage.videoId(originalTrack);
+-                String language = CaptionOriginalLanguage.forVideo(videoId);
++                String language = CaptionOriginalLanguage.forSecondaryCaption(videoId, subtitleManager);
+                 if (CaptionWidthTrace.enabled()) CaptionWidthTrace.log("diag-original",
+                         "purpose=primary evidence="
+                                 + CaptionOriginalLanguage.Catalog.evidence(videoId)
+                                 + " target=" + CaptionWidthTrace.token(language));
+                 if (language != null) {
++                    // ni français ni anglais : sous-titres en anglais
++                    if (CaptionLanguage.matchRank(language, "fr") < 2 && CaptionLanguage.matchRank(language, "en") < 2) {
++                        List<CaptionTrackInterface> direct = subtitleManager.patch_getDirectCaptionTracks();
++                        CaptionTrackInterface english = findBestLanguageTrack(direct, "en", true);
++                        if (english == null) english = findAutoTranslatedTrack(direct,
++                                subtitleManager.patch_getAutoTranslateCaptionTracks(),
++                                subtitleManager.patch_getCaptionTranslationSource(), "en", Requester.getAppLocale());
++                        if (english != null) return english;
++                    }
+                     CaptionTrackInterface original = findOriginalTrack(
+                             subtitleManager.patch_getAllCaptionTracks(), videoId, language);
+                     if (original != null) return original;
+@@ -414,7 +423,7 @@ public class PreferredCaptionLanguagePatch {
+             String target) {
+         if (!CaptionLanguage.isVideoLanguage(target)) return findBestLanguageTrack(directTracks, target, true);
+         String videoId = CaptionOriginalLanguage.videoId(originalTrack);
+-        String language = CaptionOriginalLanguage.forVideo(videoId);
++        String language = CaptionOriginalLanguage.forSecondaryCaption(videoId, manager);
+         return language == null ? null : findOriginalTrack(manager.patch_getAllCaptionTracks(), videoId, language);
+     }
+ 
